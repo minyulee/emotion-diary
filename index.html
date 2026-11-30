@@ -16,13 +16,14 @@ main{max-width:1050px;margin:auto;padding:24px 16px 48px}.eyebrow{color:var(--gr
 h1{font-size:clamp(26px,5vw,36px);line-height:1.25;margin:6px 0}.sub,.muted{color:var(--muted)}.sub{margin:0 0 22px}.muted{font-size:12px}
 .layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.9fr);gap:16px;align-items:start}.stack{display:grid;gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:19px;box-shadow:0 7px 24px #2743310a;min-width:0}
-.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}h2{font-size:17px;margin:0}label.fieldlabel{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:750;margin-bottom:8px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}h2{font-size:17px;margin:0}label.fieldlabel{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:750;margin-bottom:8px;flex-wrap:wrap}
+.mood-meta{font-size:12px;color:#356b4e;font-weight:700}
 input[type=date],input[type=search],input[type=text],textarea{width:100%;border:1px solid var(--line);border-radius:11px;padding:11px 12px;background:#fbfdfb;color:var(--ink)}
 textarea{min-height:140px;resize:vertical;line-height:1.7}.short{min-height:78px}.field{margin-top:17px}
-.btn{border:1px solid var(--line);background:white;color:var(--ink);padding:9px 12px;border-radius:10px;font-size:13px;font-weight:700}
+.btn{border:1px solid var(--line);background:white;color:var(--ink);padding:9px 12px;border-radius:10px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
 .btn.primary{background:var(--green);border-color:var(--green);color:white}.btn.soft{background:var(--soft);color:#356b4e}.btn.danger{color:var(--rose)}
-.moods{display:flex;flex-wrap:wrap;gap:7px}.mood{border:1px solid var(--line);background:#fff;padding:8px 10px;border-radius:999px;font-size:13px}
-.mood[aria-pressed=true]{background:var(--soft);border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.moods{display:flex;flex-wrap:wrap;gap:7px}.mood,.weather-btn{border:1px solid var(--line);background:#fff;padding:8px 11px;border-radius:999px;font-size:13px}
+.mood[aria-pressed=true],.weather-btn[aria-pressed=true]{background:var(--soft);border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green);font-weight:700}
 .question{background:#f2f8f3;border:1px solid #dfede2;border-radius:12px;padding:13px;margin-bottom:9px}.cat{font-size:12px;font-weight:800;color:#356b4e;margin-bottom:5px}
 .savebar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}.status{font-size:12px;color:#356b4e}
 .month{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.monthname{font-weight:800}
@@ -39,8 +40,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
 .photo-preview-wrap{position:relative;display:inline-block;max-width:100%}
 .photo-preview{display:block;max-width:100%;max-height:280px;border-radius:11px;object-fit:contain;border:1px solid var(--line);background:#fff}
 
-/* 그림일기 + 원고지 모드 */
-.picture-sheet{margin-top:14px;border:2px solid #7e9487;border-radius:14px;background:#fff;overflow:hidden;box-shadow:inset 0 0 0 1px #dce6df}
+/* 그림일기 + 원고지 모드 (직접 수정/기입 가능) */
+.picture-sheet{border:2px solid #7e9487;border-radius:14px;background:#fff;overflow:hidden;box-shadow:inset 0 0 0 1px #dce6df}
 .sheet-header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-bottom:1.5px solid #7e9487;background:#f7fbf8;font-size:13px;font-weight:700;flex-wrap:wrap}
 .sheet-drawing{min-height:220px;padding:14px;display:flex;align-items:center;justify-content:center;background:#fff;border-bottom:1.5px solid #7e9487;position:relative}
 .sheet-drawing img{max-width:100%;max-height:260px;border-radius:8px;object-fit:contain}
@@ -72,12 +73,22 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
 <div class="layout">
 <div class="stack">
 <section class="card">
-<div class="head"><h2>🗓️ 기록할 날짜</h2><div class="row"><button class="btn soft" id="toggleSheetBtn" type="button">🎨 그림일기·원고지 보기</button><button class="btn soft" id="todayBtn" type="button">오늘로 이동</button></div></div>
+<div class="head"><h2>🗓️ 기록할 날짜</h2><div class="row"><button class="btn soft" id="toggleSheetBtn" type="button">🎨 원고지 모드 끄기 (일반 보기)</button><button class="btn soft" id="todayBtn" type="button">오늘로 이동</button></div></div>
 <div class="row"><input style="flex:1;min-width:150px" type="date" id="journalDate"><button class="btn" id="clearBtn" type="button">입력 내용 비우기</button></div>
-<div class="field"><label class="fieldlabel"><span>오늘 나는 어떤 기분인가요?</span><button class="btn" id="resetMoodsBtn" type="button">감정 초기화</button></label><div class="moods" id="moodGrid"></div><p class="muted">여러 감정을 함께 선택해도 돼요.</p></div>
 
 <div class="field">
-<div class="head"><h2>📷 오늘의 사진</h2><div class="row"><label class="btn soft" for="photoInput">사진 첨부</label><input id="photoInput" type="file" accept="image/*" hidden><button class="btn" id="removePhotoBtn" type="button">사진 삭제</button></div></div>
+<label class="fieldlabel"><span>오늘 날씨는 어떤가요?</span><button class="btn" id="resetWeatherBtn" type="button">날씨 초기화</button></label>
+<div class="moods" id="weatherGrid"></div>
+</div>
+
+<div class="field">
+<label class="fieldlabel"><span>오늘 나는 어떤 기분인가요? <span class="mood-meta" id="moodWeatherBadge">날씨: 미선택</span></span><button class="btn" id="resetMoodsBtn" type="button">감정 초기화</button></label>
+<div class="moods" id="moodGrid"></div>
+<p class="muted">여러 감정을 함께 선택해도 돼요.</p>
+</div>
+
+<div class="field">
+<div class="head"><h2 id="photoHeading">📷 오늘의 사진</h2><div class="row"><label class="btn soft" for="photoInput">사진 첨부</label><input id="photoInput" type="file" accept="image/*" hidden><button class="btn" id="removePhotoBtn" type="button">사진 삭제</button></div></div>
 <div class="photo-box" id="photoBox">
 <div class="muted" id="photoEmptyText">첨부된 사진이 없어요. 오늘 남기고 싶은 순간을 사진으로 추가해 보세요.</div>
 <div class="photo-preview-wrap" id="photoPreviewWrap" hidden>
@@ -86,11 +97,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
 </div>
 </div>
 
-<div class="field"><label class="fieldlabel" for="journalContent"><span>📝 오늘의 기록</span><span class="muted" id="charCount">0자</span></label><textarea id="journalContent" placeholder="오늘 있었던 일, 공부하면서 든 생각, 말하지 못했던 마음까지 자유롭게 적어보세요."></textarea>
+<div class="field">
+<div id="normalTextSection" hidden>
+<label class="fieldlabel" for="journalContent"><span>📝 오늘의 기록</span><span class="muted" id="charCount">0자</span></label>
+<textarea id="journalContent" placeholder="오늘 있었던 일, 공부하면서 든 생각, 말하지 못했던 마음까지 자유롭게 적어보세요."></textarea>
+</div>
 
-<div class="picture-sheet" id="pictureSheet" hidden>
+<div class="picture-sheet" id="pictureSheet">
 <div class="sheet-header">
 <span id="sheetDateLabel">날짜: -</span>
+<span id="sheetWeatherLabel">날씨: -</span>
 <span id="sheetMoodLabel">기분: 선택 안 함</span>
 <span id="sheetCellCount" class="muted">0 / 120칸</span>
 </div>
@@ -123,6 +139,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
 
 <script>
 "use strict";
+const WEATHERS=[["☀️","맑음"],["☁️","흐림"],["🌧️","비"],["❄️","눈"]];
 const MOODS=[["😊","행복"],["😌","평온"],["🥱","피곤"],["😟","불안"],["😔","우울"],["😵‍💫","복잡"],["😤","짜증"],["🥺","아쉬움"],["😶","그저 그럼"],["🥳","뿌듯"],["🌀","생각 과다"],["🔀","싱숭생숭"],["🤦","과부하"],["🌫️","번아웃"],["🤼","내적 갈등"],["🫨","혼란"],["🌱","기대"]];
 const QUESTIONS=[
 "올해 가장 행복했던 순간은?",
@@ -178,13 +195,13 @@ const QUESTIONS=[
 ];
 const ANCHOR_DATE="2026-11-30";
 const PREFIX="emotion-diary-entry-v2-", SHEET_CELL_COUNT=120, $=id=>document.getElementById(id);
-let moods=[],question=null,photoData="",sheetOpen=false,activeCell=0,timer=null,toastTimer=null,monthView=new Date();
+let weather="",moods=[],question=null,photoData="",sheetOpen=true,activeCell=0,timer=null,toastTimer=null,monthView=new Date();
 
 function dateStr(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function key(date){return PREFIX+date}
 function read(date){try{return JSON.parse(localStorage.getItem(key(date))||"null")}catch(e){return null}}
 function entries(){let a=[];try{for(let i=0;i<localStorage.length;i++){let k=localStorage.key(i);if(k&&k.startsWith(PREFIX)){let e=read(k.slice(PREFIX.length));if(e)a.push(e)}}}catch(e){}return a.sort((a,b)=>b.date.localeCompare(a.date))}
-function formData(){return {date:$("journalDate").value,title:$("diaryTitleInput").value,moods:[...moods],photo:photoData||"",content:$("journalContent").value,study:$("studyContent").value,question,answer:$("questionAnswer").value,updatedAt:new Date().toISOString()}}
+function formData(){return {date:$("journalDate").value,title:$("diaryTitleInput").value,weather,moods:[...moods],photo:photoData||"",content:$("journalContent").value,study:$("studyContent").value,question,answer:$("questionAnswer").value,updatedAt:new Date().toISOString()}}
 
 function dayDiffFromAnchor(date){
   const [ay,am,ad]=ANCHOR_DATE.split("-").map(Number);
@@ -235,7 +252,6 @@ function renderManuscriptGrid(){
     const cell=document.createElement("div");
     cell.className="m-cell"+(chars[i]?" filled":"")+(i===activeCell?" active":"");
     cell.textContent=chars[i]||"";
-    cell.dataset.index=String(i);
     cell.onclick=()=>{
       activeCell=i;
       renderManuscriptGrid();
@@ -249,7 +265,11 @@ function renderManuscriptGrid(){
 
 function syncPictureSheetMeta(){
   const d=$("journalDate").value||"-";
+  const wItem=WEATHERS.find(([,label])=>label===weather);
+  const wText=wItem?`${wItem[0]} ${wItem[1]}`:"미선택";
+  $("moodWeatherBadge").textContent=`날씨: ${wText}`;
   $("sheetDateLabel").textContent=`날짜: ${d}`;
+  $("sheetWeatherLabel").textContent=`날씨: ${wText}`;
   $("sheetMoodLabel").textContent=`기분: ${moods.length?moods.join(", "):"선택 안 함"}`;
   renderPhoto();
   renderManuscriptGrid();
@@ -258,8 +278,28 @@ function syncPictureSheetMeta(){
 function setSheetOpen(open){
   sheetOpen=Boolean(open);
   $("pictureSheet").hidden=!sheetOpen;
-  $("toggleSheetBtn").textContent=sheetOpen?"📝 일반 기록 보기":"🎨 그림일기·원고지 보기";
+  $("photoBox").hidden=sheetOpen;
+  $("normalTextSection").hidden=sheetOpen;
+  $("toggleSheetBtn").textContent=sheetOpen?"🎨 원고지 모드 끄기 (일반 보기)":"🎨 원고지 모드 켜기";
   if(sheetOpen)syncPictureSheetMeta();
+}
+
+function renderWeather(){
+  const grid=$("weatherGrid");grid.replaceChildren();
+  WEATHERS.forEach(([emoji,label])=>{
+    const b=document.createElement("button");
+    b.type="button";
+    b.className="weather-btn";
+    b.setAttribute("aria-pressed",String(weather===label));
+    b.textContent=emoji+" "+label;
+    b.onclick=()=>{
+      weather=weather===label?"":label;
+      renderWeather();
+      syncPictureSheetMeta();
+      queueSave();
+    };
+    grid.appendChild(b);
+  });
 }
 
 function renderMoods(){
@@ -301,6 +341,7 @@ function countChars(){
 function load(date){
   clearTimeout(timer);
   let e=read(date);
+  weather=e&&typeof e.weather==="string"?e.weather:"";
   moods=e&&Array.isArray(e.moods)?e.moods:[];
   photoData=e&&typeof e.photo==="string"?e.photo:"";
   $("diaryTitleInput").value=e?.title||"";
@@ -311,7 +352,7 @@ function load(date){
   const seqQ=getSequentialQuestionForDate(date);
   const savedQ=e?.question&&typeof e.question.text==="string"?e.question:null;
   displayQuestion(savedQ||seqQ);
-  renderMoods();renderPhoto();countChars();syncTodoHeading();
+  renderWeather();renderMoods();renderPhoto();countChars();syncTodoHeading();
   if(sheetOpen)syncPictureSheetMeta();
   $("status").textContent=e?"저장된 기록을 불러왔어요.":"아직 기록이 없어요. 새롭게 적어보세요.";
   monthView=new Date(date+"T12:00:00");
@@ -321,7 +362,7 @@ function load(date){
 
 function save(show=true){
   let date=$("journalDate").value;if(!date)return;
-  let e=formData(),has=e.moods.length||e.title.trim()||e.photo||e.content.trim()||e.study.trim()||e.answer.trim();
+  let e=formData(),has=Boolean(e.weather)||e.moods.length||e.title.trim()||e.photo||e.content.trim()||e.study.trim()||e.answer.trim();
   try{
     if(has)localStorage.setItem(key(date),JSON.stringify(e));
     else localStorage.removeItem(key(date));
@@ -365,12 +406,12 @@ function renderCalendar(){
 function search(){
   let q=$("searchInput").value.trim().toLocaleLowerCase("ko-KR"),box=$("searchResults");box.replaceChildren();
   if(!q){let p=document.createElement("div");p.className="muted";p.textContent="검색어를 입력하면 저장된 기록을 찾아줘요.";box.appendChild(p);return}
-  let matches=entries().filter(e=>[e.date,e.title||"",...(e.moods||[]),e.content||"",e.study||"",e.answer||"",e.question?.text||""].join(" ").toLocaleLowerCase("ko-KR").includes(q)).slice(0,20);
+  let matches=entries().filter(e=>[e.date,e.title||"",e.weather||"",...(e.moods||[]),e.content||"",e.study||"",e.answer||"",e.question?.text||""].join(" ").toLocaleLowerCase("ko-KR").includes(q)).slice(0,20);
   if(!matches.length){let p=document.createElement("div");p.className="muted";p.textContent="일치하는 기록이 없어요.";box.appendChild(p);return}
   matches.forEach(e=>{
     let b=document.createElement("button");b.className="result";b.type="button";
     let strong=document.createElement("strong"),span=document.createElement("span");
-    strong.textContent=e.date+(e.title?` · ${e.title}`:"")+" · "+((e.moods||[]).join(", ")||"감정 미선택");
+    strong.textContent=e.date+(e.weather?` · ${e.weather}`:"")+(e.title?` · ${e.title}`:"")+" · "+((e.moods||[]).join(", ")||"감정 미선택");
     span.textContent=([e.content,e.study,e.answer].filter(Boolean).join(" / ")||(e.question?.text||"내용 없음")).slice(0,100);
     b.append(strong,span);
     b.onclick=()=>{$("journalDate").value=e.date;load(e.date);window.scrollTo({top:0,behavior:"smooth"})};
@@ -390,7 +431,7 @@ function deleteEntry(){
 
 function exportBackup(){
   save(false);
-  let blob=new Blob([JSON.stringify({app:"emotion-diary",version:3,exportedAt:new Date().toISOString(),entries:entries()},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  let blob=new Blob([JSON.stringify({app:"emotion-diary",version:4,exportedAt:new Date().toISOString(),entries:entries()},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="emotion-diary-backup-"+dateStr()+".json";a.click();URL.revokeObjectURL(url);toast("백업 파일을 만들었어요.");
 }
 
@@ -403,7 +444,7 @@ async function importBackup(file){
     if(!valid.length)throw Error();
     if(!confirm(valid.length+"개의 기록을 불러올까요? 같은 날짜의 기록은 덮어써져요."))return;
     valid.forEach(e=>{
-      let normalized={date:e.date,title:typeof e.title==="string"?e.title:"",moods:Array.isArray(e.moods)?e.moods:[],photo:typeof e.photo==="string"?e.photo:"",content:typeof e.content==="string"?e.content:"",study:typeof e.study==="string"?e.study:"",question:e.question&&typeof e.question.text==="string"?e.question:getSequentialQuestionForDate(e.date),answer:typeof e.answer==="string"?e.answer:"",updatedAt:e.updatedAt||new Date().toISOString()};
+      let normalized={date:e.date,title:typeof e.title==="string"?e.title:"",weather:typeof e.weather==="string"?e.weather:"",moods:Array.isArray(e.moods)?e.moods:[],photo:typeof e.photo==="string"?e.photo:"",content:typeof e.content==="string"?e.content:"",study:typeof e.study==="string"?e.study:"",question:e.question&&typeof e.question.text==="string"?e.question:getSequentialQuestionForDate(e.date),answer:typeof e.answer==="string"?e.answer:"",updatedAt:e.updatedAt||new Date().toISOString()};
       localStorage.setItem(key(e.date),JSON.stringify(normalized));
       if(window.diaryCloudSave)window.diaryCloudSave(e.date,normalized);
     });
@@ -492,14 +533,15 @@ $("manuscriptBridge").addEventListener("keydown",e=>{
   }
 });
 
-$("journalDate").value=dateStr();monthView=new Date();renderMoods();load($("journalDate").value);
+$("journalDate").value=dateStr();monthView=new Date();renderWeather();renderMoods();setSheetOpen(true);load($("journalDate").value);
 $("todayBtn").onclick=()=>{$("journalDate").value=dateStr();load($("journalDate").value)};
 $("clearBtn").onclick=()=>{
   if(!confirm("현재 화면의 입력 내용을 비울까요? 저장된 기록은 삭제되지 않아요."))return;
-  moods=[];photoData="";$("diaryTitleInput").value="";$("journalContent").value="";$("studyContent").value="";$("questionAnswer").value="";
-  activeCell=0;displayQuestion(getSequentialQuestionForDate($("journalDate").value));renderMoods();renderPhoto();countChars();queueSave();
+  weather="";moods=[];photoData="";$("diaryTitleInput").value="";$("journalContent").value="";$("studyContent").value="";$("questionAnswer").value="";
+  activeCell=0;displayQuestion(getSequentialQuestionForDate($("journalDate").value));renderWeather();renderMoods();renderPhoto();countChars();queueSave();
 };
 $("journalDate").onchange=()=>load($("journalDate").value);
+$("resetWeatherBtn").onclick=()=>{weather="";renderWeather();syncPictureSheetMeta();queueSave()};
 $("resetMoodsBtn").onclick=()=>{moods=[];renderMoods();syncPictureSheetMeta();queueSave()};
 ["journalContent","studyContent","questionAnswer"].forEach(id=>$(id).addEventListener("input",queueSave));
 $("drawBtn").onclick=drawQuestion;$("saveBtn").onclick=()=>save(true);$("deleteBtn").onclick=deleteEntry;
