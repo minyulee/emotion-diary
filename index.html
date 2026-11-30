@@ -40,7 +40,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
 .photo-preview-wrap{position:relative;display:inline-block;max-width:100%}
 .photo-preview{display:block;max-width:100%;max-height:280px;border-radius:11px;object-fit:contain;border:1px solid var(--line);background:#fff}
 
-/* 그림일기 + 원고지 모드 (실제 텍스트에어리어 오버레이로 한글·엔터·중간수정 지원) */
+/* 그림일기 + 원고지 모드 (각 칸 클릭·수정·기입) */
 .picture-sheet{border:2px solid #7e9487;border-radius:14px;background:#fff;overflow:hidden;box-shadow:inset 0 0 0 1px #dce6df}
 .sheet-header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-bottom:1.5px solid #7e9487;background:#f7fbf8;font-size:13px;font-weight:700;flex-wrap:wrap}
 .sheet-drawing{min-height:220px;padding:14px;display:flex;align-items:center;justify-content:center;background:#fff;border-bottom:1.5px solid #7e9487;position:relative}
@@ -50,22 +50,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
 .sheet-title-row span{font-weight:800;font-size:13px;white-space:nowrap}
 .sheet-title-input{border:none!important;background:transparent!important;padding:4px 6px!important;border-radius:6px!important}
 
-.manuscript-stage{position:relative;width:100%;background:#fff}
-.manuscript-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));background:#fff;pointer-events:none}
-.m-cell{aspect-ratio:1/1;border-right:1px solid #9cb0a4;border-bottom:1px solid #9cb0a4;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,2.3vw,18px);font-weight:700;color:var(--ink);user-select:none}
+.manuscript-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));background:#fff;cursor:text}
+.m-cell{aspect-ratio:1/1;border-right:1px solid #9cb0a4;border-bottom:1px solid #9cb0a4;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,2.3vw,18px);font-weight:700;color:var(--ink);user-select:none;position:relative}
 .m-cell:nth-child(12n){border-right:none}
 .m-cell.filled{background:#fcfefd}
+.m-cell.active{background:#e8f2eb;box-shadow:inset 0 0 0 2px var(--green)}
 .m-cell.newline-marker{color:#8fa397;font-size:12px}
-
-.manuscript-editor{
-  position:absolute;inset:0;width:100%;height:100%;min-height:100%;
-  margin:0;padding:0;border:none!important;border-radius:0!important;
-  background:transparent!important;color:transparent!important;caret-color:var(--green);
-  resize:none!important;overflow:hidden;outline:none!important;box-shadow:none!important;
-  font-family:Arial,"Noto Sans KR","Malgun Gothic",sans-serif;
-  line-height:1.55;letter-spacing:0;z-index:2;
-}
-.manuscript-editor::selection{background:#4f8b6b33;color:transparent}
+.m-cell-editor{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;width:2px;height:2px;border:none;padding:0;margin:0;background:transparent;color:transparent;pointer-events:none;z-index:-1}
 
 @media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:18px 11px 36px}.card{padding:15px}.top{align-items:flex-start}.day{min-height:35px}.manuscript-grid{grid-template-columns:repeat(8,minmax(0,1fr))}.m-cell:nth-child(12n){border-right:1px solid #9cb0a4}.m-cell:nth-child(8n){border-right:none}}
 </style>
@@ -129,10 +120,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
 <span>제목:</span>
 <input type="text" id="diaryTitleInput" class="sheet-title-input" placeholder="그림일기 제목을 적어보세요">
 </div>
-<div class="manuscript-stage">
-<div class="manuscript-grid" id="manuscriptGrid" aria-hidden="true"></div>
-<textarea id="manuscriptEditor" class="manuscript-editor" aria-label="원고지 일기 입력" placeholder="원고지 칸을 눌러 한글, 엔터 줄바꿈, 중간 수정을 자유롭게 해보세요."></textarea>
-</div>
+<div class="manuscript-grid" id="manuscriptGrid" aria-label="원고지 입력 칸"></div>
+<input type="text" id="cellImeInput" class="m-cell-editor" aria-hidden="true" tabindex="-1">
 </div>
 </div>
 
@@ -208,7 +197,7 @@ const QUESTIONS=[
 ];
 const ANCHOR_DATE="2026-11-30";
 const PREFIX="emotion-diary-entry-v2-", SHEET_CELL_COUNT=120, $=id=>document.getElementById(id);
-let weather="",moods=[],question=null,photoData="",sheetOpen=true,timer=null,toastTimer=null,monthView=new Date();
+let weather="",moods=[],question=null,photoData="",sheetOpen=true,activeCharIdx=0,composing=false,timer=null,toastTimer=null,monthView=new Date();
 
 function dateStr(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function key(date){return PREFIX+date}
@@ -251,51 +240,60 @@ function renderPhoto(){
   }
 }
 
+function getChars(){
+  return Array.from(($("journalContent").value||"").replace(/\r/g,""));
+}
+
+function setContentFromChars(chars,nextIdx){
+  const text=chars.join("");
+  $("journalContent").value=text;
+  $("charCount").textContent=text.length.toLocaleString("ko-KR")+"자";
+  if(typeof nextIdx==="number")activeCharIdx=Math.max(0,Math.min(nextIdx,chars.length));
+  renderManuscriptGrid();
+  queueSave();
+}
+
 function renderManuscriptGrid(){
   const grid=$("manuscriptGrid");
-  const raw=$("journalContent").value||"";
+  const chars=getChars();
+  if(activeCharIdx>chars.length)activeCharIdx=chars.length;
   const cols=window.innerWidth<=760?8:12;
-  const displayItems=[];
+  const slots=[];
   let colPos=0;
 
-  for(const ch of Array.from(raw)){
-    if(ch==="\r")continue;
+  for(let i=0;i<chars.length;i++){
+    const ch=chars[i];
     if(ch==="\n"){
-      displayItems.push({char:"↵",isNewline:true});
+      slots.push({char:"↵",charIdx:i,isNewline:true});
       const pad=(cols-(colPos%cols))%cols;
-      for(let p=0;p<pad;p++)displayItems.push({char:"",isNewline:false});
+      for(let p=0;p<pad;p++)slots.push({char:"",charIdx:i+1,isNewline:false});
       colPos=0;
     }else{
-      displayItems.push({char:ch,isNewline:false});
+      slots.push({char:ch,charIdx:i,isNewline:false});
       colPos=(colPos+1)%cols;
     }
   }
+  slots.push({char:"",charIdx:chars.length,isNewline:false,isTail:true});
 
-  const totalCells=Math.max(SHEET_CELL_COUNT,Math.ceil(Math.max(1,displayItems.length)/cols)*cols);
+  const totalCells=Math.max(SHEET_CELL_COUNT,Math.ceil(slots.length/cols)*cols);
   grid.replaceChildren();
   for(let i=0;i<totalCells;i++){
-    const item=displayItems[i];
+    const slot=slots[i];
+    const targetIdx=slot?slot.charIdx:chars.length;
     const cell=document.createElement("div");
-    cell.className="m-cell"+(item?.char?" filled":"")+(item?.isNewline?" newline-marker":"");
-    cell.textContent=item?.char||"";
+    cell.className="m-cell"+(slot?.char?" filled":"")+(slot?.isNewline?" newline-marker":"")+(targetIdx===activeCharIdx&&slot?" active":"");
+    cell.textContent=slot?.char||"";
+    cell.onclick=()=>{
+      activeCharIdx=targetIdx;
+      const ime=$("cellImeInput");
+      ime.value="";
+      ime.focus({preventScroll:true});
+      renderManuscriptGrid();
+    };
     grid.appendChild(cell);
   }
-  const nonNewlineLen=Array.from(raw.replace(/\r?\n/g,"")).length;
+  const nonNewlineLen=chars.filter(c=>c!=="\n").length;
   $("sheetCellCount").textContent=`${nonNewlineLen} / ${SHEET_CELL_COUNT}칸`;
-}
-
-function syncEditorMetrics(){
-  const ta=$("manuscriptEditor");
-  const grid=$("manuscriptGrid");
-  const firstCell=grid.querySelector(".m-cell");
-  if(!ta||!firstCell)return;
-  const cellSize=firstCell.getBoundingClientRect().width||40;
-  const cols=window.innerWidth<=760?8:12;
-  const fontSize=Math.max(14,Math.min(18,Math.round(cellSize*0.48)));
-  ta.style.fontSize=`${fontSize}px`;
-  ta.style.lineHeight=`${cellSize}px`;
-  ta.style.letterSpacing="0px";
-  ta.style.width=`${cellSize*cols}px`;
 }
 
 function getWeatherEmojiOnly(){
@@ -312,7 +310,6 @@ function syncPictureSheetMeta(){
   $("sheetMoodLabel").textContent=`기분: ${moods.length?moods.join(", "):"선택 안 함"}`;
   renderPhoto();
   renderManuscriptGrid();
-  requestAnimationFrame(syncEditorMetrics);
 }
 
 function setSheetOpen(open){
@@ -371,17 +368,6 @@ function drawQuestion(){
   queueSave();
 }
 
-function syncContentInputs(source){
-  const val=source.value;
-  if($("journalContent")!==source)$("journalContent").value=val;
-  if($("manuscriptEditor")!==source)$("manuscriptEditor").value=val;
-  $("charCount").textContent=val.length.toLocaleString("ko-KR")+"자";
-  if(sheetOpen){
-    renderManuscriptGrid();
-    syncEditorMetrics();
-  }
-}
-
 function load(date){
   clearTimeout(timer);
   let e=read(date);
@@ -391,9 +377,9 @@ function load(date){
   $("diaryTitleInput").value=e?.title||"";
   const text=e?.content||"";
   $("journalContent").value=text;
-  $("manuscriptEditor").value=text;
   $("studyContent").value=e?.study||"";
   $("questionAnswer").value=e?.answer||"";
+  activeCharIdx=Array.from(text.replace(/\r/g,"")).length;
   const seqQ=getSequentialQuestionForDate(date);
   const savedQ=e?.question&&typeof e.question.text==="string"?e.question:null;
   displayQuestion(savedQ||seqQ);
@@ -423,9 +409,8 @@ function save(show=true){
   }
 }
 
-function queueSave(source){
-  if(source)syncContentInputs(source);
-  else $("charCount").textContent=$("journalContent").value.length.toLocaleString("ko-KR")+"자";
+function queueSave(){
+  $("charCount").textContent=$("journalContent").value.length.toLocaleString("ko-KR")+"자";
   $("status").textContent="변경 내용 저장 중…";
   clearTimeout(timer);
   timer=setTimeout(()=>save(false),650);
@@ -485,7 +470,7 @@ function deleteEntry(){
 
 function exportBackup(){
   save(false);
-  let blob=new Blob([JSON.stringify({app:"emotion-diary",version:5,exportedAt:new Date().toISOString(),entries:entries()},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  let blob=new Blob([JSON.stringify({app:"emotion-diary",version:6,exportedAt:new Date().toISOString(),entries:entries()},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="emotion-diary-backup-"+dateStr()+".json";a.click();URL.revokeObjectURL(url);toast("백업 파일을 만들었어요.");
 }
 
@@ -554,16 +539,79 @@ $("removePhotoBtn").onclick=()=>{
 
 $("toggleSheetBtn").onclick=()=>setSheetOpen(!sheetOpen);
 $("diaryTitleInput").addEventListener("input",()=>queueSave());
-$("journalContent").addEventListener("input",e=>queueSave(e.target));
-$("manuscriptEditor").addEventListener("input",e=>queueSave(e.target));
+$("journalContent").addEventListener("input",()=>{
+  $("charCount").textContent=$("journalContent").value.length.toLocaleString("ko-KR")+"자";
+  if(sheetOpen)renderManuscriptGrid();
+  queueSave();
+});
+
+const imeInput=$("cellImeInput");
+imeInput.addEventListener("compositionstart",()=>{composing=true});
+imeInput.addEventListener("compositionend",e=>{
+  composing=false;
+  const val=e.target.value||"";
+  e.target.value="";
+  if(!val)return;
+  const chars=getChars();
+  const inserted=Array.from(val);
+  chars.splice(activeCharIdx,0,...inserted);
+  setContentFromChars(chars,activeCharIdx+inserted.length);
+});
+imeInput.addEventListener("input",e=>{
+  if(composing)return;
+  const val=e.target.value||"";
+  e.target.value="";
+  if(!val)return;
+  const chars=getChars();
+  const inserted=Array.from(val);
+  chars.splice(activeCharIdx,0,...inserted);
+  setContentFromChars(chars,activeCharIdx+inserted.length);
+});
+imeInput.addEventListener("keydown",e=>{
+  if(composing)return;
+  const chars=getChars();
+  if(e.key==="Enter"){
+    e.preventDefault();
+    chars.splice(activeCharIdx,0,"\n");
+    setContentFromChars(chars,activeCharIdx+1);
+    return;
+  }
+  if(e.key==="Backspace"){
+    e.preventDefault();
+    if(activeCharIdx>0){
+      chars.splice(activeCharIdx-1,1);
+      setContentFromChars(chars,activeCharIdx-1);
+    }
+    return;
+  }
+  if(e.key==="Delete"){
+    e.preventDefault();
+    if(activeCharIdx<chars.length){
+      chars.splice(activeCharIdx,1);
+      setContentFromChars(chars,activeCharIdx);
+    }
+    return;
+  }
+  if(e.key==="ArrowLeft"){
+    e.preventDefault();
+    activeCharIdx=Math.max(0,activeCharIdx-1);
+    renderManuscriptGrid();
+    return;
+  }
+  if(e.key==="ArrowRight"){
+    e.preventDefault();
+    activeCharIdx=Math.min(chars.length,activeCharIdx+1);
+    renderManuscriptGrid();
+  }
+});
 
 $("journalDate").value=dateStr();monthView=new Date();renderWeather();renderMoods();setSheetOpen(true);load($("journalDate").value);
-window.addEventListener("resize",()=>{if(sheetOpen){renderManuscriptGrid();syncEditorMetrics()}});
+window.addEventListener("resize",()=>{if(sheetOpen)renderManuscriptGrid()});
 $("todayBtn").onclick=()=>{$("journalDate").value=dateStr();load($("journalDate").value)};
 $("clearBtn").onclick=()=>{
   if(!confirm("현재 화면의 입력 내용을 비울까요? 저장된 기록은 삭제되지 않아요."))return;
-  weather="";moods=[];photoData="";$("diaryTitleInput").value="";$("journalContent").value="";$("manuscriptEditor").value="";$("studyContent").value="";$("questionAnswer").value="";
-  displayQuestion(getSequentialQuestionForDate($("journalDate").value));renderWeather();renderMoods();renderPhoto();$("charCount").textContent="0자";queueSave();
+  weather="";moods=[];photoData="";$("diaryTitleInput").value="";$("journalContent").value="";$("studyContent").value="";$("questionAnswer").value="";
+  activeCharIdx=0;displayQuestion(getSequentialQuestionForDate($("journalDate").value));renderWeather();renderMoods();renderPhoto();$("charCount").textContent="0자";renderManuscriptGrid();queueSave();
 };
 $("journalDate").onchange=()=>load($("journalDate").value);
 $("resetWeatherBtn").onclick=()=>{weather="";renderWeather();syncPictureSheetMeta();queueSave()};
